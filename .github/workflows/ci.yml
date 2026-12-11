@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/lint.sh
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s .github/scripts -v
+
+  # Run the Action itself. Shell metacharacters in the inputs must stay plain
+  # arguments, and --help makes the CLI exit before it needs a token or a repository.
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the Action with shell syntax in every input
+        id: action
+        uses: ./ # zizmor: ignore[self-repository] the Action is the repository root
+        with:
+          base: main$(touch "$RUNNER_TEMP/injected-base")
+          head: develop`touch "$RUNNER_TEMP/injected-head"`
+          args: --help ; touch "$RUNNER_TEMP/injected-args" *
+      - name: Check that no input ran as a command
+        env:
+          CRP_BIN: ${{ steps.action.outputs.path }}
+        run: |
+          shopt -s nullglob
+          injected=("$RUNNER_TEMP"/injected-*)
+          if (( ${#injected[@]} )); then
+            echo "::error::Action input was executed: ${injected[*]}"
+            exit 1
+          fi
+          "$CRP_BIN" --version
