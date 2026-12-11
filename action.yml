@@ -8,11 +8,16 @@ inputs:
     description: "head branch of pull request"
     required: true
   args:
-    description: "other args"
+    description: "other args, separated by whitespace (for example --no-fetch --merge)"
+outputs:
+  path:
+    description: "absolute path of the installed create-release-pr executable"
+    value: ${{ steps.install.outputs.path }}
 runs:
   using: "composite"
   steps:
     - name: Install create-release-pr
+      id: install
       run: |
         bin_dir="$(mktemp -d "${RUNNER_TEMP}/create-release-pr.XXXXXX")"
         installer="${bin_dir}/install.sh"
@@ -24,7 +29,22 @@ runs:
           --output "$installer" \
           https://raw.githubusercontent.com/igtm/create-release-pr/a9e6513977b8e89b9c7a175e79b15ffb009323d7/install.sh
         sh "$installer" --bin-dir "$bin_dir" --version v0.0.5
-        printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
+        executable=create-release-pr
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          executable+=.exe
+        fi
+        printf 'path=%s\n' "$bin_dir/$executable" >> "$GITHUB_OUTPUT"
       shell: bash
-    - run: create-release-pr --base ${{ inputs.base }} --head ${{ inputs.head }} ${{ inputs.args }}
+    # Inputs reach the shell only as environment variables, so they are never
+    # parsed as shell code. ARGS is split on spaces, tabs, and newlines without
+    # glob expansion. read -d '' reads to the end and then returns 1.
+    - name: Create or update the release pull request
+      env:
+        CRP_BASE: ${{ inputs.base }}
+        CRP_HEAD: ${{ inputs.head }}
+        CRP_ARGS: ${{ inputs.args }}
+        CRP_BIN: ${{ steps.install.outputs.path }}
+      run: |
+        read -r -d '' -a extra_args <<< "$CRP_ARGS" || true
+        "$CRP_BIN" --base "$CRP_BASE" --head "$CRP_HEAD" "${extra_args[@]}"
       shell: bash

@@ -1,0 +1,51 @@
+name: Release
+
+# Tag and publish a GitHub Release when a PR labeled release:major, release:minor,
+# or release:patch is merged into the default branch. The push trigger runs only code
+# already on that branch. The tag is created by the Releases API at the pushed commit,
+# so the job never holds Git push credentials.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Plan the release from merged PR labels
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          tag=$(
+            gh api --method GET --paginate "repos/$GH_REPO/pulls" \
+              -f state=closed -f base="$DEFAULT_BRANCH" -F per_page=100 --jq '.[] | @json' \
+              | python3 -B .github/scripts/plan_release.py
+          )
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+      - name: Create the tag and GitHub Release
+        if: steps.plan.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.plan.outputs.tag }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "$RELEASE_TAG" --generate-notes
