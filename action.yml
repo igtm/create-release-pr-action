@@ -12,7 +12,19 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - run: sudo curl -sfL https://raw.githubusercontent.com/igtm/create-release-pr/master/install.sh | sudo sh -s -- -b=/usr/local/bin -v=v0.0.4
+    - name: Install create-release-pr
+      run: |
+        bin_dir="$(mktemp -d "${RUNNER_TEMP}/create-release-pr.XXXXXX")"
+        installer="${bin_dir}/install.sh"
+        trap 'rm -f "$installer"' EXIT
+
+        curl --disable --fail --silent --show-error --location \
+          --proto '=https' --proto-redir '=https' \
+          --connect-timeout 10 --max-time 120 \
+          --output "$installer" \
+          https://raw.githubusercontent.com/igtm/create-release-pr/a9e6513977b8e89b9c7a175e79b15ffb009323d7/install.sh
+        sh "$installer" --bin-dir "$bin_dir" --version v0.0.5
+        printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
       shell: bash
     - run: create-release-pr --base ${{ inputs.base }} --head ${{ inputs.head }} ${{ inputs.args }}
       shell: bash
