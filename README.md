@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v3
         with:
           fetch-depth: 0
-      - uses: igtm/create-release-pr-action@v0.0.4
+      - uses: igtm/create-release-pr-action@v0.0.5
         with:
           base: "master"
           head: "staging"
