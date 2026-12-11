@@ -18,6 +18,10 @@ runs:
   steps:
     - name: Install create-release-pr
       id: install
+      # The job token lifts the shared per-IP API rate limit for the release lookup.
+      # It is sent to api.github.com only, so it is passed only on github.com.
+      env:
+        GH_TOKEN: ${{ github.server_url == 'https://github.com' && github.token || '' }}
       run: |
         bin_dir="$(mktemp -d "${RUNNER_TEMP}/create-release-pr.XXXXXX")"
         installer="${bin_dir}/install.sh"
@@ -27,8 +31,8 @@ runs:
           --proto '=https' --proto-redir '=https' \
           --connect-timeout 10 --max-time 120 \
           --output "$installer" \
-          https://raw.githubusercontent.com/igtm/create-release-pr/a9e6513977b8e89b9c7a175e79b15ffb009323d7/install.sh
-        sh "$installer" --bin-dir "$bin_dir" --version v0.0.5
+          https://raw.githubusercontent.com/igtm/create-release-pr/1b7ec44227c863e2479170b4d3a295f6e6fb1bed/install.sh
+        sh "$installer" --bin-dir "$bin_dir" --version v0.0.7
         executable=create-release-pr
         if [[ "$RUNNER_OS" == Windows ]]; then
           executable+=.exe

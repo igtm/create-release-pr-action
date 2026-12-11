@@ -4,7 +4,8 @@ Github Action composite for [create-release-pr](https://github.com/igtm/create-r
 
 ## Usage
 
-The example pins the Action to a commit that installs CLI v0.0.5.
+The example pins the Action to the v0.0.6 release commit. Pin to the commit of
+the latest release shown on the Releases page.
 The Action verifies the release archive against the SHA-256 digest published
 by GitHub before installing it.
 
@@ -33,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the CLI needs the full history
-      - uses: igtm/create-release-pr-action@196eed690d632402a66c2ad783d86dbc11c80164
+      - uses: igtm/create-release-pr-action@77ce9d34a00c2a71823af2aa5054ba02a75bc474 # v0.0.6
         with:
           base: "master"
           head: "staging"
@@ -43,6 +44,12 @@ jobs:
 ```
 
 Add `contents: write` only if you pass `--merge`, because merging writes to the base branch.
+
+The Action passes the job token to the installer for the release lookup on
+github.com, so shared runners do not hit the anonymous API rate limit. From the
+release that installs CLI v0.0.7, the CLI rejects shallow clones (keep
+`fetch-depth: 0`) and treats `--merge-squash` or `--merge-rebase` without
+`--merge` as a usage error.
 
 ### Inputs and outputs
 
